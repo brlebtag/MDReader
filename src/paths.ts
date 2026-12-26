@@ -19,6 +19,15 @@ const MARKDOWN = /\.(md|markdown|mdown|mkd|txt)$/i;
 export const isMarkdown = (path: string) => MARKDOWN.test(path);
 export const basename = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
+export const dirname = (path: string) => path.replace(/[\\/][^\\/]*$/, "");
+
+/** Compara caminhos; no Windows, maiúsculas e o tipo de barra não fazem diferença. */
+export function samePath(a: string, b: string): boolean {
+  const normal = (p: string) =>
+    /^([a-z]:|\\\\)/i.test(p) ? p.replaceAll("/", "\\").toLowerCase() : p;
+  return normal(a) === normal(b);
+}
+
 function decode(text: string): string {
   try {
     return decodeURIComponent(text);

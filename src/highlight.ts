@@ -18,7 +18,7 @@ export async function highlightAll(root: HTMLElement): Promise<void> {
       });
       const shiki = await highlighter;
       await shiki.loadLanguage(lang as BundledLanguage);
-      if (!code.isConnected) return; // outro documento foi aberto enquanto isso
+      if (!root.contains(code)) return; // o documento foi trocado enquanto isso
 
       const { tokens } = shiki.codeToTokens(text, {
         lang: lang as BundledLanguage,

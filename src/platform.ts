@@ -11,12 +11,14 @@ export interface MarkdownFile {
   text: string;
 }
 
+export type FileSource = () => Promise<MarkdownFile>;
+
 /** Tudo que depende do sistema. A versão web existe para desenvolver a interface sem o Rust. */
 export interface Platform {
-  pickFile(): Promise<MarkdownFile | null>;
+  pickFiles(): Promise<FileSource[]>;
   readFile(path: string): Promise<MarkdownFile>;
   /** Avisa sobre arquivos soltos na janela ou abertos pelo sistema. */
-  onFile(open: (file: Promise<MarkdownFile>) => void): Promise<void>;
+  onFiles(open: (files: FileSource[]) => void): Promise<void>;
   /** Escolhe o primeiro caminho que existe entre o principal e as alternativas. */
   locate(target: LocalTarget): Promise<string>;
   imageUrl(path: string): Promise<string | null>;
@@ -29,24 +31,23 @@ export interface Platform {
 }
 
 const desktop: Platform = {
-  async pickFile() {
-    const path = await open({
+  async pickFiles() {
+    const paths = await open({
+      multiple: true,
       filters: [
         { name: "Markdown", extensions: ["md", "markdown", "mdown", "mkd", "txt"] },
         { name: "Todos os arquivos", extensions: ["*"] },
       ],
     });
-    return path ? this.readFile(path) : null;
+    return (paths ?? []).map((path) => () => this.readFile(path));
   },
   readFile: (path) => invoke<MarkdownFile>("read_document", { path }),
-  async onFile(openFile) {
-    const takePending = async () => {
-      const path = await invoke<string | null>("take_pending_file");
-      if (path) openFile(this.readFile(path));
-    };
-    await listen("file-pending", takePending);
+  async onFiles(openFiles) {
+    const openPaths = (paths: string[]) => openFiles(paths.map((path) => () => this.readFile(path)));
+    const takePending = async () => openPaths(await invoke<string[]>("take_pending_files"));
+    await listen("files-pending", takePending);
     await getCurrentWebview().onDragDropEvent(({ payload }) => {
-      if (payload.type === "drop" && payload.paths[0]) openFile(this.readFile(payload.paths[0]));
+      if (payload.type === "drop") openPaths(payload.paths);
     });
     await takePending();
   },
@@ -64,29 +65,26 @@ const desktop: Platform = {
   setFullscreen: (on) => getCurrentWindow().setFullscreen(on),
 };
 
-const fromBrowser = async (file: File): Promise<MarkdownFile> => ({
-  path: `/${file.name}`,
-  text: await file.text(),
-});
+const fromBrowser = (files?: FileList | null): FileSource[] =>
+  [...(files ?? [])].map((file) => async () => ({ path: `/${file.name}`, text: await file.text() }));
 
 const web: Platform = {
-  pickFile: () =>
-    new Promise((resolve, reject) => {
+  pickFiles: () =>
+    new Promise((resolve) => {
       const input = document.createElement("input");
       input.type = "file";
+      input.multiple = true;
       input.accept = ".md,.markdown,.mdown,.mkd,.txt";
-      input.onchange = () =>
-        input.files?.[0] ? fromBrowser(input.files[0]).then(resolve, reject) : resolve(null);
-      input.oncancel = () => resolve(null);
+      input.onchange = () => resolve(fromBrowser(input.files));
+      input.oncancel = () => resolve([]);
       input.click();
     }),
   readFile: () => Promise.reject(new Error("No navegador, use o botão Abrir.")),
-  async onFile(openFile) {
+  async onFiles(openFiles) {
     addEventListener("dragover", (e) => e.preventDefault());
     addEventListener("drop", (e) => {
       e.preventDefault();
-      const file = e.dataTransfer?.files[0];
-      if (file) openFile(fromBrowser(file));
+      openFiles(fromBrowser(e.dataTransfer?.files));
     });
   },
   locate: async ({ path }) => path,

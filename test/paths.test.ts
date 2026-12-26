@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { classify } from "../src/paths";
+import { classify, samePath } from "../src/paths";
 
 const WIN = "C:\\docs\\guia\\a.md";
 const UNIX = "/home/ana/docs/a.md";
@@ -26,6 +26,11 @@ test("procura /file da pasta do documento até a raiz do disco", () => {
   expect(classify("/s/x.md#a", UNIX)).toEqual({ ...local("/home/ana/docs/s/x.md", "a"), fallbacks: ["/home/ana/s/x.md", "/home/s/x.md", "/s/x.md"] });
   expect(classify("/../x.md", UNIX).kind).toBe("local");
   expect(classify("/x.md", "/a.md")).toEqual({ ...local("/x.md"), fallbacks: [] });
+});
+
+test("reconhece o mesmo arquivo no Windows", () => {
+  expect(samePath("C:\\Docs\\A.md", "c:/docs/a.md")).toBe(true);
+  expect(samePath("/a/A.md", "/a/a.md")).toBe(false);
 });
 
 test("aceita links file:", () => {

@@ -1,9 +1,9 @@
 import { ReadingAnchor } from "./anchor";
 import { Layout } from "./layout";
 import { basename, classify, isMarkdown } from "./paths";
-import { platform, type MarkdownFile } from "./platform";
+import { platform, type FileSource } from "./platform";
 import type { Theme, Width } from "./settings";
-import { Viewer } from "./viewer";
+import { Tabs } from "./tabs";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 // Buscados antes de qualquer documento entrar na página.
@@ -13,8 +13,7 @@ const ui = {
   viewport: $("viewport"),
   welcome: $("welcome"),
   page: $("page"),
-  doc: $("doc"),
-  filename: $("filename"),
+  tabs: $("tabs"),
   zoomReset: $("zoom-reset"),
   theme: $("theme"),
   fullscreen: $("fullscreen"),
@@ -28,8 +27,7 @@ const THEMES: Record<Theme, { label: string; next: Theme }> = {
   dark: { label: "Tema: escuro", next: "system" },
 };
 
-const anchor = new ReadingAnchor(ui.viewport, ui.doc);
-const viewer = new Viewer(ui.viewport, ui.doc, anchor, platform);
+const anchor = new ReadingAnchor(ui.viewport, ui.page);
 const layout = new Layout(ui.page, anchor, ({ zoom, width, theme }) => {
   ui.zoomReset.textContent = `${Math.round(zoom * 100)}%`;
   ui.theme.textContent = THEMES[theme].label;
@@ -50,85 +48,46 @@ function notify(message: unknown) {
 
 // ---- Documentos ----
 
-const history: { path: string; scrollTop: number }[] = [];
-let request = 0;
+const tabs = new Tabs(ui.viewport, ui.page, ui.tabs, anchor, platform, ({ path, canGoBack }) => {
+  ui.welcome.hidden = path !== null;
+  ui.back.hidden = !canGoBack;
+  void platform.setTitle(path ? `${basename(path)} - MDReader` : "MDReader");
+});
 
-/** Abre um arquivo; se outro pedido chegar durante a leitura, vale o mais recente. */
-async function open(reading: Promise<MarkdownFile | null>, scrollTop = 0): Promise<boolean> {
-  const id = ++request;
-  try {
-    const file = await reading;
-    if (!file || id !== request) return false;
-    ui.welcome.hidden = true;
-    ui.page.hidden = false;
-    viewer.show(file, scrollTop);
-    ui.filename.textContent = basename(file.path);
-    ui.filename.title = file.path;
-    ui.viewport.focus();
-    void platform.setTitle(`${basename(file.path)} - MDReader`);
-    return true;
-  } catch (error) {
-    notify(error);
-    return false;
-  }
+async function openAll(sources: FileSource[]) {
+  for (const source of sources) await tabs.open(source).catch(notify);
 }
 
-/** Abrir um arquivo novo recomeça o histórico de links. */
-async function openFresh(reading: Promise<MarkdownFile | null>) {
-  if (await open(reading)) {
-    history.length = 0;
-    ui.back.hidden = true;
-  }
-}
+const pick = () => platform.pickFiles().then(openAll).catch(notify);
+const reload = () => tabs.reload().catch(notify);
+const goBack = () => tabs.back().catch(notify);
 
-const pick = () => openFresh(platform.pickFile());
-
-async function reload() {
-  if (viewer.path) await open(platform.readFile(viewer.path), ui.viewport.scrollTop);
-}
-
-async function goBack() {
-  const previous = history.at(-1);
-  if (!previous || !(await open(platform.readFile(previous.path), previous.scrollTop))) return;
-  history.pop();
-  ui.back.hidden = history.length === 0;
-}
-
-async function followLink(href: string) {
-  if (!viewer.path) return;
-  const target = classify(href, viewer.path);
+async function followLink(href: string, newTab: boolean) {
+  if (!tabs.path) return;
+  const target = classify(href, tabs.path);
   if (target.kind === "anchor") {
-    if (!target.id) ui.viewport.scrollTop = 0;
-    else viewer.scrollToId(target.id);
+    tabs.goToAnchor(target.id);
   } else if (target.kind === "external") {
-    await platform.openExternal(target.url).catch(notify);
-  } else if (target.kind === "local" && isMarkdown(target.path)) {
-    const from = { path: viewer.path, scrollTop: ui.viewport.scrollTop };
-    if (await open(platform.locate(target).then((path) => platform.readFile(path)))) {
-      history.push(from);
-      ui.back.hidden = false;
-      if (target.hash) viewer.scrollToId(target.hash);
-    }
-  } else if (target.kind === "local") {
-    try {
-      const opened = await platform.openLocal(await platform.locate(target));
-      if (!opened) notify("Por segurança, programas e scripts não são executados. O arquivo foi mostrado na pasta.");
-    } catch (error) {
-      notify(error);
-    }
-  } else {
+    await platform.openExternal(target.url);
+  } else if (target.kind === "blocked") {
     notify("Este tipo de link não é permitido.");
+  } else if (isMarkdown(target.path)) {
+    const source = async () => platform.readFile(await platform.locate(target));
+    await (newTab ? tabs.open(source, target.hash) : tabs.follow(source, target.hash));
+  } else if (!(await platform.openLocal(await platform.locate(target)))) {
+    notify("Por segurança, programas e scripts não são executados. O arquivo foi mostrado na pasta.");
   }
 }
 
 // Nenhum clique em link pode navegar a própria janela do app.
 for (const type of ["click", "auxclick"] as const) {
-  ui.doc.addEventListener(type, (e) => {
+  ui.page.addEventListener(type, (e) => {
     const link = (e.target as Element).closest<HTMLElement>("a, area");
     if (!link) return;
     e.preventDefault();
     const href = link.dataset.localHref ?? link.getAttribute("href");
-    if (href && e.button < 2) void followLink(href);
+    const newTab = e.button === 1 || e.ctrlKey || e.metaKey;
+    if (href && e.button < 2) followLink(href, newTab).catch(notify);
   });
 }
 
@@ -193,12 +152,16 @@ const shortcuts: Record<string, () => unknown> = {
   "2": () => layout.setWidth("wide"),
   "3": () => layout.setWidth("full"),
   o: pick,
+  w: () => tabs.close(),
+  pagedown: () => tabs.cycle(1),
+  pageup: () => tabs.cycle(-1),
   r: reload,
 };
 
 addEventListener("keydown", (e) => {
   let action: (() => unknown) | undefined;
-  if ((e.ctrlKey || e.metaKey) && !e.altKey) action = shortcuts[e.key.toLowerCase()];
+  if (e.ctrlKey && e.key === "Tab") action = () => tabs.cycle(e.shiftKey ? -1 : 1);
+  else if ((e.ctrlKey || e.metaKey) && !e.altKey) action = shortcuts[e.key.toLowerCase()];
   else if (e.key === "F11") action = () => setFullscreen(!isFullscreen());
   else if (e.key === "F5") action = reload;
   else if (e.key === "Escape" && isFullscreen()) action = () => setFullscreen(false);
@@ -208,4 +171,4 @@ addEventListener("keydown", (e) => {
   action();
 });
 
-platform.onFile((file) => void openFresh(file)).catch(notify);
+platform.onFiles((files) => void openAll(files)).catch(notify);

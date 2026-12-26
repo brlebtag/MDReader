@@ -11,7 +11,7 @@
     <header id="toolbar">
       <button id="back" title="Voltar (Alt+←)" aria-label="Voltar" hidden>←</button>
       <button id="open" title="Abrir arquivo (Ctrl+O)">Abrir</button>
-      <span id="filename"></span>
+      <div id="tabs" role="tablist" aria-label="Documentos abertos"></div>
       <div class="group" role="group" aria-label="Largura do texto">
         <button data-width="comfort" title="Largura confortável (Ctrl+1)">Confortável</button>
         <button data-width="wide" title="Largura larga (Ctrl+2)">Larga</button>
@@ -32,7 +32,6 @@
         <button id="welcome-open">Abrir arquivo</button>
       </section>
       <div id="page" hidden>
-        <article id="doc" class="markdown"></article>
         <div class="handle left" title="Arraste para ajustar a largura"></div>
         <div class="handle right" title="Arraste para ajustar a largura"></div>
       </div>

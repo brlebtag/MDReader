@@ -48,14 +48,50 @@ body {
   display: flex;
   gap: 2px;
 }
-#filename {
-  flex: 1 1 80px;
+#tabs {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  flex: 0 1 200px;
+  min-width: 90px;
+  display: flex;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.tab:hover {
+  background: var(--border);
+}
+.tab.active {
+  background: var(--bg);
+  border-color: var(--border);
+}
+#toolbar .tab button {
+  border: 0;
+  color: var(--fg-soft);
+}
+#toolbar .tab.active .tab-label {
+  color: var(--fg);
+}
+#toolbar .tab-label {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-soft);
-  font-size: 13px;
+  text-align: left;
+}
+#toolbar .tab-label:hover {
+  background: none;
+}
+#toolbar .tab-close {
+  padding: 5px 8px;
+}
+#tabs button:focus-visible {
+  outline-offset: -2px;
 }
 #zoom-reset {
   min-width: 56px;
