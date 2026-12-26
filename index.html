@@ -9,8 +9,8 @@
   </head>
   <body>
     <header id="toolbar">
+      <nav id="menubar" role="menubar" aria-label="Menu"></nav>
       <button id="back" title="Voltar (Alt+←)" aria-label="Voltar" hidden>←</button>
-      <button id="open" title="Abrir arquivo (Ctrl+O)">Abrir</button>
       <div id="tabs" role="tablist" aria-label="Documentos abertos"></div>
       <div class="group" role="group" aria-label="Largura do texto">
         <button data-width="comfort" title="Largura confortável (Ctrl+1)">Confortável</button>
@@ -22,8 +22,6 @@
         <button id="zoom-reset" title="Zoom de 100% (Ctrl+0)">100%</button>
         <button id="zoom-in" title="Aumentar zoom (Ctrl++)" aria-label="Aumentar zoom">+</button>
       </div>
-      <button id="theme"></button>
-      <button id="fullscreen" title="Tela cheia (F11)">Tela cheia</button>
     </header>
     <main id="viewport" tabindex="-1">
       <section id="welcome">

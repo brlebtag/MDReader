@@ -1,5 +1,7 @@
 import { ReadingAnchor } from "./anchor";
+import { PROJECT_URL, showAbout, showShortcuts } from "./help";
 import { Layout } from "./layout";
+import { createMenuBar } from "./menu";
 import { basename, classify, isMarkdown } from "./paths";
 import { platform, type FileSource } from "./platform";
 import type { Theme, Width } from "./settings";
@@ -15,22 +17,13 @@ const ui = {
   page: $("page"),
   tabs: $("tabs"),
   zoomReset: $("zoom-reset"),
-  theme: $("theme"),
-  fullscreen: $("fullscreen"),
   toast: $("toast"),
   widths: [...document.querySelectorAll<HTMLElement>("#toolbar [data-width]")],
 };
 
-const THEMES: Record<Theme, { label: string; next: Theme }> = {
-  system: { label: "Tema: sistema", next: "light" },
-  light: { label: "Tema: claro", next: "dark" },
-  dark: { label: "Tema: escuro", next: "system" },
-};
-
 const anchor = new ReadingAnchor(ui.viewport, ui.page);
-const layout = new Layout(ui.page, anchor, ({ zoom, width, theme }) => {
+const layout = new Layout(ui.page, anchor, ({ zoom, width }) => {
   ui.zoomReset.textContent = `${Math.round(zoom * 100)}%`;
-  ui.theme.textContent = THEMES[theme].label;
   for (const button of ui.widths) {
     button.setAttribute("aria-pressed", String(button.dataset.width === width));
   }
@@ -121,15 +114,71 @@ addEventListener("mousemove", (e) => {
 
 // ---- Controles ----
 
-$("open").onclick = pick;
 $("welcome-open").onclick = pick;
 ui.back.onclick = goBack;
 $("zoom-in").onclick = () => layout.stepZoom(1);
 $("zoom-out").onclick = () => layout.stepZoom(-1);
 ui.zoomReset.onclick = () => layout.setZoom(1);
-ui.theme.onclick = () => layout.setTheme(THEMES[layout.theme].next);
-ui.fullscreen.onclick = () => setFullscreen(!isFullscreen());
 for (const button of ui.widths) button.onclick = () => layout.setWidth(button.dataset.width as Width);
+
+const hasDocument = () => tabs.path !== null;
+const widthItem = (label: string, width: Width, shortcut: string) => ({
+  label,
+  shortcut,
+  action: () => layout.setWidth(width),
+  checked: () => layout.width === width,
+});
+const themeItem = (label: string, theme: Theme) => ({
+  label,
+  action: () => layout.setTheme(theme),
+  checked: () => layout.theme === theme,
+});
+const about = () => platform.version().then(showAbout).catch(notify);
+
+createMenuBar(
+  $("menubar"),
+  [
+    {
+      label: "Arquivo",
+      groups: [
+        [
+          { label: "Abrir…", shortcut: "Ctrl+O", action: pick },
+          { label: "Recarregar", shortcut: "F5", action: reload, enabled: hasDocument },
+          { label: "Fechar aba", shortcut: "Ctrl+W", action: () => tabs.close(), enabled: hasDocument },
+        ],
+        [{ label: "Sair", action: () => platform.quit().catch(notify) }],
+      ],
+    },
+    {
+      label: "Exibir",
+      groups: [
+        [
+          { label: "Aumentar zoom", shortcut: "Ctrl++", action: () => layout.stepZoom(1) },
+          { label: "Diminuir zoom", shortcut: "Ctrl+-", action: () => layout.stepZoom(-1) },
+          { label: "Zoom de 100%", shortcut: "Ctrl+0", action: () => layout.setZoom(1) },
+        ],
+        [
+          widthItem("Largura confortável", "comfort", "Ctrl+1"),
+          widthItem("Largura larga", "wide", "Ctrl+2"),
+          widthItem("Largura total", "full", "Ctrl+3"),
+        ],
+        [themeItem("Tema do sistema", "system"), themeItem("Tema claro", "light"), themeItem("Tema escuro", "dark")],
+        [{ label: "Tela cheia", shortcut: "F11", action: () => setFullscreen(!isFullscreen()) }],
+      ],
+    },
+    {
+      label: "Ajuda",
+      groups: [
+        [
+          { label: "Atalhos", shortcut: "F1", action: showShortcuts },
+          { label: "Página do projeto", action: () => platform.openExternal(PROJECT_URL).catch(notify) },
+        ],
+        [{ label: "Sobre o MDReader", action: about }],
+      ],
+    },
+  ],
+  () => ui.viewport.focus(),
+);
 
 addEventListener(
   "wheel",
@@ -164,11 +213,14 @@ addEventListener("keydown", (e) => {
   else if ((e.ctrlKey || e.metaKey) && !e.altKey) action = shortcuts[e.key.toLowerCase()];
   else if (e.key === "F11") action = () => setFullscreen(!isFullscreen());
   else if (e.key === "F5") action = reload;
+  else if (e.key === "F1") action = showShortcuts;
   else if (e.key === "Escape" && isFullscreen()) action = () => setFullscreen(false);
   else if (e.altKey && e.key === "ArrowLeft") action = goBack;
   if (!action) return;
+  const dialog = document.querySelector("dialog[open]");
+  if (dialog && e.key === "Escape") return; // o próprio diálogo se fecha
   e.preventDefault();
-  action();
+  if (!dialog) action();
 });
 
 platform.onFiles((files) => void openAll(files)).catch(notify);

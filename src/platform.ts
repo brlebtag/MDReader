@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -28,6 +29,8 @@ export interface Platform {
   setTitle(title: string): Promise<void>;
   isFullscreen(): Promise<boolean>;
   setFullscreen(on: boolean): Promise<void>;
+  version(): Promise<string>;
+  quit(): Promise<void>;
 }
 
 const desktop: Platform = {
@@ -63,6 +66,8 @@ const desktop: Platform = {
   setTitle: (title) => getCurrentWindow().setTitle(title),
   isFullscreen: () => getCurrentWindow().isFullscreen(),
   setFullscreen: (on) => getCurrentWindow().setFullscreen(on),
+  version: getVersion,
+  quit: () => getCurrentWindow().close(),
 };
 
 const fromBrowser = (files?: FileList | null): FileSource[] =>
@@ -94,6 +99,8 @@ const web: Platform = {
   setTitle: async (title) => void (document.title = title),
   isFullscreen: async () => document.fullscreenElement !== null,
   setFullscreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),
+  version: async () => "de desenvolvimento",
+  quit: async () => window.close(),
 };
 
 export const platform = isTauri() ? desktop : web;

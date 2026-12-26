@@ -31,6 +31,7 @@ No macOS, use Cmd no lugar de Ctrl.
 | Tela cheia | F11 (Esc sai) |
 | Recarregar o arquivo | F5 |
 | Voltar ao documento anterior | Alt+← |
+| Lista de atalhos | F1 |
 
 ## Licença
 
