@@ -26,11 +26,11 @@ No macOS, use Cmd no lugar de Ctrl.
 | Largura confortável, larga, total | Ctrl+1, Ctrl+2, Ctrl+3 |
 | Largura livre | Arrastar a margem do texto |
 | Próxima aba, aba anterior | Ctrl+Tab, Ctrl+Shift+Tab |
-| Fechar aba | Ctrl+W ou botão do meio |
-| Abrir link `.md` em nova aba | Ctrl+clique ou botão do meio |
+| Fechar aba | Ctrl+W, × ou botão do meio |
+| Reordenar abas | Arrastar a aba |
 | Tela cheia | F11 (Esc sai) |
 | Recarregar o arquivo | F5 |
-| Voltar ao documento anterior | Alt+← |
+| Voltar à última aba usada | Alt+← |
 | Lista de atalhos | F1 |
 
 ## Licença

@@ -7,9 +7,9 @@ const SHORTCUTS: [string, string][] = [
   ["Largura livre", "Arrastar a margem do texto"],
   ["Tela cheia", "F11 (Esc sai)"],
   ["Próxima aba e aba anterior", "Ctrl+Tab e Ctrl+Shift+Tab"],
-  ["Fechar aba", "Ctrl+W ou botão do meio"],
-  ["Abrir link .md em nova aba", "Ctrl+clique ou botão do meio"],
-  ["Voltar ao documento anterior", "Alt+←"],
+  ["Fechar aba", "Ctrl+W, × ou botão do meio"],
+  ["Voltar à última aba usada", "Alt+←"],
+  ["Reordenar abas", "Arrastar a aba"],
   ["Esta ajuda", "F1"],
 ];
 

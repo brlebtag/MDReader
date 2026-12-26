@@ -1,11 +1,11 @@
 import type { Position, ReadingAnchor } from "./anchor";
 import { basename, dirname, samePath } from "./paths";
-import type { MarkdownFile, Platform } from "./platform";
+import type { FileSource, MarkdownFile, Platform } from "./platform";
 import { findById, showDocument } from "./viewer";
 
-type Source = () => Promise<MarkdownFile>;
-
 const START: Position = { scrollTop: 0, block: null };
+/** Movimento, em pixels, a partir do qual um clique vira arraste. */
+const DRAG_THRESHOLD = 5;
 
 /** Um documento aberto. O HTML fica guardado, então alternar entre abas é imediato. */
 interface Tab {
@@ -13,15 +13,13 @@ interface Tab {
   article: HTMLElement;
   /** Onde a leitura parou; só vale enquanto a aba não está ativa. */
   position: Position;
-  /** Documentos visitados antes, seguindo links nesta aba. */
-  history: { path: string; scrollTop: number }[];
-  /** Número da última leitura pedida, para descartar as que chegarem atrasadas. */
-  request: number;
 }
 
 export class Tabs {
+  /** Na ordem em que aparecem. */
   private tabs: Tab[] = [];
-  private active: Tab | null = null;
+  /** Da usada há mais tempo à atual, que é a última. */
+  private recent: Tab[] = [];
 
   constructor(
     private viewport: HTMLElement,
@@ -30,26 +28,32 @@ export class Tabs {
     private anchor: ReadingAnchor,
     private platform: Platform,
     private onChange: (tabs: Tabs) => void,
-  ) {}
+  ) {
+    // Mantém o foco no documento e evita a rolagem automática do botão do meio.
+    strip.onmousedown = (e) => e.preventDefault();
+    strip.onwheel = (e) => {
+      if (!e.ctrlKey && !e.metaKey) strip.scrollLeft += e.deltaY + e.deltaX;
+    };
+  }
 
+  private get active() {
+    return this.recent.at(-1);
+  }
   get path() {
     return this.active?.path ?? null;
   }
-  get canGoBack() {
-    return !!this.active?.history.length;
-  }
 
   /** Abre em uma aba nova, ou vai para a que já mostra o arquivo e a atualiza. */
-  async open(source: Source, hash = "") {
+  async open(source: FileSource, hash = "") {
     const file = await source();
     let tab = this.tabs.find((t) => samePath(t.path, file.path));
     if (tab) {
       this.activate(tab);
-      this.show(tab, file, this.viewport.scrollTop);
+      this.refresh(tab, file);
     } else {
       const article = document.createElement("article");
       article.className = "markdown";
-      tab = { path: file.path, article, position: START, history: [], request: 0 };
+      tab = { path: file.path, article, position: START };
       this.tabs.splice(this.active ? this.tabs.indexOf(this.active) + 1 : 0, 0, tab);
       showDocument(article, file, this.platform);
       this.activate(tab);
@@ -57,29 +61,11 @@ export class Tabs {
     if (hash) this.goToAnchor(hash);
   }
 
-  /** Segue um link na própria aba. */
-  async follow(source: Source, hash: string) {
-    const tab = this.active;
-    if (!tab) return;
-    const from = { path: tab.path, scrollTop: this.viewport.scrollTop };
-    if (!(await this.load(tab, source, 0))) return;
-    tab.history.push(from);
-    if (hash && tab === this.active) this.goToAnchor(hash);
-    this.changed();
-  }
-
-  async back() {
-    const tab = this.active;
-    const previous = tab?.history.at(-1);
-    if (!tab || !previous) return;
-    if (!(await this.load(tab, () => this.platform.readFile(previous.path), previous.scrollTop))) return;
-    tab.history.pop();
-    this.changed();
-  }
-
   async reload() {
     const tab = this.active;
-    if (tab) await this.load(tab, () => this.platform.readFile(tab.path), this.viewport.scrollTop);
+    if (!tab) return;
+    const file = await this.platform.readFile(tab.path);
+    if (this.tabs.includes(tab)) this.refresh(tab, file);
   }
 
   goToAnchor(id: string) {
@@ -95,17 +81,27 @@ export class Tabs {
     this.activate(this.tabs[(this.tabs.indexOf(this.active) + step + length) % length]);
   }
 
+  /** Volta à última aba usada antes desta. */
+  back() {
+    const previous = this.recent.at(-2);
+    if (previous) this.activate(previous);
+  }
+
   close(tab = this.active) {
     if (!tab) return;
-    const index = this.tabs.indexOf(tab);
-    this.tabs.splice(index, 1);
-    tab.request = -1;
-    if (tab !== this.active) return this.changed();
+    const previous = tab === this.active ? this.recent.at(-2) : undefined;
+    if (previous) this.activate(previous);
     tab.article.remove();
-    this.active = null;
-    const next = this.tabs[Math.min(index, this.tabs.length - 1)];
-    if (next) this.activate(next);
-    else this.changed();
+    this.tabs = this.tabs.filter((t) => t !== tab);
+    this.recent = this.recent.filter((t) => t !== tab);
+    this.changed();
+  }
+
+  closeAll() {
+    this.active?.article.remove();
+    this.tabs = [];
+    this.recent = [];
+    this.changed();
   }
 
   private activate(tab: Tab) {
@@ -114,7 +110,7 @@ export class Tabs {
         this.active.position = this.anchor.save();
         this.active.article.remove();
       }
-      this.active = tab;
+      this.recent = [...this.recent.filter((t) => t !== tab), tab];
       this.page.hidden = false;
       this.page.prepend(tab.article);
       this.anchor.load(tab.position);
@@ -123,20 +119,13 @@ export class Tabs {
     this.viewport.focus();
   }
 
-  private async load(tab: Tab, source: Source, scrollTop: number): Promise<boolean> {
-    const id = ++tab.request;
-    const file = await source();
-    if (id !== tab.request) return false;
-    this.show(tab, file, scrollTop);
-    return true;
-  }
-
-  private show(tab: Tab, file: MarkdownFile, scrollTop: number) {
-    tab.path = file.path;
+  /** Mostra o conteúdo novo do arquivo sem sair do lugar. */
+  private refresh(tab: Tab, file: MarkdownFile) {
+    const isActive = tab === this.active;
+    const { scrollTop } = isActive ? this.anchor.save() : tab.position;
     showDocument(tab.article, file, this.platform);
     tab.position = { scrollTop, block: null };
-    if (tab === this.active) this.anchor.load(tab.position);
-    this.changed();
+    if (isActive) this.anchor.load(tab.position);
   }
 
   private changed() {
@@ -147,36 +136,79 @@ export class Tabs {
 
   private drawStrip() {
     const names = this.tabs.map((t) => basename(t.path));
-    const items = this.tabs.map((tab, i) => {
-      const repeated = names.indexOf(names[i]) !== names.lastIndexOf(names[i]);
-      const name = repeated ? `${names[i]} (${basename(dirname(tab.path))})` : names[i];
-
-      const label = document.createElement("button");
-      label.className = "tab-label";
-      label.role = "tab";
-      label.ariaSelected = String(tab === this.active);
-      label.textContent = name;
-      label.title = tab.path;
-      label.onclick = () => this.activate(tab);
-
-      const close = document.createElement("button");
-      close.className = "tab-close";
-      close.textContent = "×";
-      close.title = "Fechar aba (Ctrl+W)";
-      close.ariaLabel = `Fechar ${name}`;
-      close.onclick = () => this.close(tab);
-
-      const item = document.createElement("div");
-      item.className = "tab";
-      item.role = "presentation";
-      item.classList.toggle("active", tab === this.active);
-      item.append(label, close);
-      // Botão do meio fecha; sem o mousedown, o Windows entraria em rolagem automática.
-      item.onmousedown = (e) => e.button === 1 && e.preventDefault();
-      item.onauxclick = (e) => e.button === 1 && this.close(tab);
-      return item;
-    });
-    this.strip.replaceChildren(...items);
+    this.strip.hidden = this.tabs.length === 0;
+    this.strip.replaceChildren(
+      ...this.tabs.map((tab, i) => {
+        const repeated = names.indexOf(names[i]) !== names.lastIndexOf(names[i]);
+        return this.createTab(tab, names[i], repeated ? basename(dirname(tab.path)) : "");
+      }),
+    );
     this.strip.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  private createTab(tab: Tab, name: string, folder: string) {
+    const label = document.createElement("button");
+    label.className = "tab-label";
+    label.role = "tab";
+    label.ariaSelected = String(tab === this.active);
+    label.append(name);
+    if (folder) {
+      const detail = document.createElement("small");
+      detail.textContent = folder;
+      label.append(detail);
+    }
+    label.onclick = () => this.activate(tab); // teclado; o mouse ativa já ao pressionar
+
+    const close = document.createElement("button");
+    close.className = "tab-close";
+    close.textContent = "×";
+    close.title = "Fechar (Ctrl+W)";
+    close.ariaLabel = `Fechar ${name}`;
+    close.onclick = () => this.close(tab);
+
+    const item = document.createElement("div");
+    item.className = "tab";
+    item.role = "presentation";
+    item.title = tab.path;
+    item.classList.toggle("active", tab === this.active);
+    item.append(label, close);
+    item.onauxclick = (e) => e.button === 1 && this.close(tab);
+    item.onpointerdown = (e) => {
+      if (e.button !== 0 || close.contains(e.target as Node)) return;
+      this.activate(tab);
+      this.startDrag(tab, e);
+    };
+    return item;
+  }
+
+  /** Reordena enquanto o ponteiro se move. A faixa é redesenhada, por isso é ela que o captura. */
+  private startDrag(tab: Tab, start: PointerEvent) {
+    const { strip } = this;
+    let dragging = false;
+    const move = (e: PointerEvent) => {
+      if (!dragging) {
+        if (Math.abs(e.clientX - start.clientX) < DRAG_THRESHOLD) return;
+        dragging = true;
+        strip.setPointerCapture(e.pointerId);
+      }
+      const from = this.tabs.indexOf(tab);
+      const middles = [...strip.children].map((el) => {
+        const { left, width } = el.getBoundingClientRect();
+        return left + width / 2;
+      });
+      // Só troca ao passar do meio da vizinha, para não ficar oscilando.
+      let to = from;
+      while (to < middles.length - 1 && e.clientX > middles[to + 1]) to++;
+      while (to > 0 && e.clientX < middles[to - 1]) to--;
+      if (from < 0 || to === from) return;
+      this.tabs.splice(from, 1);
+      this.tabs.splice(to, 0, tab);
+      this.drawStrip();
+    };
+    const listening = new AbortController();
+    const options = { signal: listening.signal };
+    addEventListener("pointermove", move, options);
+    addEventListener("pointerup", () => listening.abort(), options);
+    addEventListener("pointercancel", () => listening.abort(), options);
   }
 }

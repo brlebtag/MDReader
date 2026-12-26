@@ -8,20 +8,21 @@
     <link rel="stylesheet" href="/src/styles/markdown.css" />
   </head>
   <body>
-    <header id="toolbar">
-      <nav id="menubar" role="menubar" aria-label="Menu"></nav>
-      <button id="back" title="Voltar (Alt+←)" aria-label="Voltar" hidden>←</button>
-      <div id="tabs" role="tablist" aria-label="Documentos abertos"></div>
-      <div class="group" role="group" aria-label="Largura do texto">
-        <button data-width="comfort" title="Largura confortável (Ctrl+1)">Confortável</button>
-        <button data-width="wide" title="Largura larga (Ctrl+2)">Larga</button>
-        <button data-width="full" title="Ocupar toda a janela (Ctrl+3)">Total</button>
+    <header id="top">
+      <div id="toolbar">
+        <nav id="menubar" role="menubar" aria-label="Menu"></nav>
+        <div class="group" role="group" aria-label="Largura do texto">
+          <button data-width="comfort" title="Largura confortável (Ctrl+1)">Confortável</button>
+          <button data-width="wide" title="Largura larga (Ctrl+2)">Larga</button>
+          <button data-width="full" title="Ocupar toda a janela (Ctrl+3)">Total</button>
+        </div>
+        <div class="group" role="group" aria-label="Zoom">
+          <button id="zoom-out" title="Diminuir zoom (Ctrl+-)" aria-label="Diminuir zoom">−</button>
+          <button id="zoom-reset" title="Zoom de 100% (Ctrl+0)">100%</button>
+          <button id="zoom-in" title="Aumentar zoom (Ctrl++)" aria-label="Aumentar zoom">+</button>
+        </div>
       </div>
-      <div class="group" role="group" aria-label="Zoom">
-        <button id="zoom-out" title="Diminuir zoom (Ctrl+-)" aria-label="Diminuir zoom">−</button>
-        <button id="zoom-reset" title="Zoom de 100% (Ctrl+0)">100%</button>
-        <button id="zoom-in" title="Aumentar zoom (Ctrl++)" aria-label="Aumentar zoom">+</button>
-      </div>
+      <div id="tabs" role="tablist" aria-label="Documentos abertos" hidden></div>
     </header>
     <main id="viewport" tabindex="-1">
       <section id="welcome">

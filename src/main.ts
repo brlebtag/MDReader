@@ -10,8 +10,7 @@ import { Tabs } from "./tabs";
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 // Buscados antes de qualquer documento entrar na página.
 const ui = {
-  back: $("back"),
-  toolbar: $("toolbar"),
+  top: $("top"),
   viewport: $("viewport"),
   welcome: $("welcome"),
   page: $("page"),
@@ -41,9 +40,8 @@ function notify(message: unknown) {
 
 // ---- Documentos ----
 
-const tabs = new Tabs(ui.viewport, ui.page, ui.tabs, anchor, platform, ({ path, canGoBack }) => {
+const tabs = new Tabs(ui.viewport, ui.page, ui.tabs, anchor, platform, ({ path }) => {
   ui.welcome.hidden = path !== null;
-  ui.back.hidden = !canGoBack;
   void platform.setTitle(path ? `${basename(path)} - MDReader` : "MDReader");
 });
 
@@ -53,9 +51,8 @@ async function openAll(sources: FileSource[]) {
 
 const pick = () => platform.pickFiles().then(openAll).catch(notify);
 const reload = () => tabs.reload().catch(notify);
-const goBack = () => tabs.back().catch(notify);
 
-async function followLink(href: string, newTab: boolean) {
+async function followLink(href: string) {
   if (!tabs.path) return;
   const target = classify(href, tabs.path);
   if (target.kind === "anchor") {
@@ -65,8 +62,7 @@ async function followLink(href: string, newTab: boolean) {
   } else if (target.kind === "blocked") {
     notify("Este tipo de link não é permitido.");
   } else if (isMarkdown(target.path)) {
-    const source = async () => platform.readFile(await platform.locate(target));
-    await (newTab ? tabs.open(source, target.hash) : tabs.follow(source, target.hash));
+    await tabs.open(async () => platform.readFile(await platform.locate(target)), target.hash);
   } else if (!(await platform.openLocal(await platform.locate(target)))) {
     notify("Por segurança, programas e scripts não são executados. O arquivo foi mostrado na pasta.");
   }
@@ -79,8 +75,7 @@ for (const type of ["click", "auxclick"] as const) {
     if (!link) return;
     e.preventDefault();
     const href = link.dataset.localHref ?? link.getAttribute("href");
-    const newTab = e.button === 1 || e.ctrlKey || e.metaKey;
-    if (href && e.button < 2) followLink(href, newTab).catch(notify);
+    if (href && e.button < 2) followLink(href).catch(notify);
   });
 }
 
@@ -109,13 +104,12 @@ addEventListener("resize", async () => {
 addEventListener("mousemove", (e) => {
   if (!isFullscreen()) return;
   if (e.clientY < 6) document.body.classList.add("peek");
-  else if (e.clientY > ui.toolbar.offsetHeight + 20) document.body.classList.remove("peek");
+  else if (e.clientY > ui.top.offsetHeight + 20) document.body.classList.remove("peek");
 });
 
 // ---- Controles ----
 
 $("welcome-open").onclick = pick;
-ui.back.onclick = goBack;
 $("zoom-in").onclick = () => layout.stepZoom(1);
 $("zoom-out").onclick = () => layout.stepZoom(-1);
 ui.zoomReset.onclick = () => layout.setZoom(1);
@@ -145,6 +139,7 @@ createMenuBar(
           { label: "Abrir…", shortcut: "Ctrl+O", action: pick },
           { label: "Recarregar", shortcut: "F5", action: reload, enabled: hasDocument },
           { label: "Fechar aba", shortcut: "Ctrl+W", action: () => tabs.close(), enabled: hasDocument },
+          { label: "Fechar todas", action: () => tabs.closeAll(), enabled: hasDocument },
         ],
         [{ label: "Sair", action: () => platform.quit().catch(notify) }],
       ],
@@ -215,7 +210,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "F5") action = reload;
   else if (e.key === "F1") action = showShortcuts;
   else if (e.key === "Escape" && isFullscreen()) action = () => setFullscreen(false);
-  else if (e.altKey && e.key === "ArrowLeft") action = goBack;
+  else if (e.altKey && e.key === "ArrowLeft") action = () => tabs.back();
   if (!action) return;
   const dialog = document.querySelector("dialog[open]");
   if (dialog && e.key === "Escape") return; // o próprio diálogo se fecha
