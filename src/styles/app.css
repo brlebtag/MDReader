@@ -1,0 +1,164 @@
+:root {
+  --bg: #ffffff;
+  --bg-soft: #f4f5f7;
+  --fg: #1f2328;
+  --fg-soft: #59636e;
+  --border: #d1d9e0;
+  --accent: #0969da;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #15181d;
+  --bg-soft: #1f242b;
+  --fg: #e3e8ee;
+  --fg-soft: #9aa5b1;
+  --border: #38404a;
+  --accent: #6cb0ff;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+
+#toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+#toolbar .group {
+  display: flex;
+  gap: 2px;
+}
+#filename {
+  flex: 1 1 80px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-soft);
+  font-size: 13px;
+}
+#zoom-reset {
+  min-width: 56px;
+}
+
+#toolbar button,
+#welcome button {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font: 13px system-ui, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#toolbar button:hover {
+  background: var(--border);
+}
+#toolbar button[aria-pressed="true"] {
+  background: var(--bg);
+  border-color: var(--border);
+  color: var(--accent);
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.fullscreen #toolbar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  transform: translateY(-100%);
+  transition: transform 0.15s;
+}
+.fullscreen.peek #toolbar,
+.fullscreen #toolbar:has(:focus-visible) {
+  transform: none;
+}
+
+#viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  outline: none;
+  /* A posição de leitura é mantida por anchor.ts. */
+  overflow-anchor: none;
+}
+#page {
+  position: relative;
+  width: min(100%, var(--column));
+  margin: 0 auto;
+  padding: 28px 32px 40vh;
+  font-size: calc(16px * var(--zoom));
+}
+
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.handle.left {
+  left: 0;
+}
+.handle.right {
+  right: 0;
+}
+.handle:hover,
+.handle:active {
+  background: linear-gradient(var(--border), var(--border)) center / 2px 100% no-repeat;
+}
+
+#welcome {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-soft);
+}
+#welcome h1 {
+  margin: 0;
+  color: var(--fg);
+}
+#welcome button {
+  padding: 9px 18px;
+  background: var(--accent);
+  color: var(--bg);
+}
+
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 20;
+  max-width: 80vw;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 14px;
+}

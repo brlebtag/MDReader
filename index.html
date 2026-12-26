@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MDReader</title>
+    <link rel="stylesheet" href="/src/styles/app.css" />
+    <link rel="stylesheet" href="/src/styles/markdown.css" />
+  </head>
+  <body>
+    <header id="toolbar">
+      <button id="back" title="Voltar (Alt+←)" aria-label="Voltar" hidden>←</button>
+      <button id="open" title="Abrir arquivo (Ctrl+O)">Abrir</button>
+      <span id="filename"></span>
+      <div class="group" role="group" aria-label="Largura do texto">
+        <button data-width="comfort" title="Largura confortável (Ctrl+1)">Confortável</button>
+        <button data-width="wide" title="Largura larga (Ctrl+2)">Larga</button>
+        <button data-width="full" title="Ocupar toda a janela (Ctrl+3)">Total</button>
+      </div>
+      <div class="group" role="group" aria-label="Zoom">
+        <button id="zoom-out" title="Diminuir zoom (Ctrl+-)" aria-label="Diminuir zoom">−</button>
+        <button id="zoom-reset" title="Zoom de 100% (Ctrl+0)">100%</button>
+        <button id="zoom-in" title="Aumentar zoom (Ctrl++)" aria-label="Aumentar zoom">+</button>
+      </div>
+      <button id="theme"></button>
+      <button id="fullscreen" title="Tela cheia (F11)">Tela cheia</button>
+    </header>
+    <main id="viewport" tabindex="-1">
+      <section id="welcome">
+        <h1>MDReader</h1>
+        <p>Arraste um arquivo Markdown para cá ou</p>
+        <button id="welcome-open">Abrir arquivo</button>
+      </section>
+      <div id="page" hidden>
+        <article id="doc" class="markdown"></article>
+        <div class="handle left" title="Arraste para ajustar a largura"></div>
+        <div class="handle right" title="Arraste para ajustar a largura"></div>
+      </div>
+    </main>
+    <div id="toast" role="alert" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

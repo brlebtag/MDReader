@@ -1,0 +1,123 @@
+/* Tudo em `em`, para o zoom escalar o documento inteiro por igual. */
+.markdown {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown :is(p, ul, ol, dl, blockquote, pre, details, .table-scroll) {
+  margin: 0 0 1em;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.5em 0 0.6em;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.markdown h1 {
+  font-size: 2em;
+}
+.markdown h2 {
+  font-size: 1.5em;
+}
+.markdown h3 {
+  font-size: 1.25em;
+}
+.markdown :is(h4, h5, h6) {
+  font-size: 1em;
+}
+.markdown h6 {
+  color: var(--fg-soft);
+}
+.markdown :is(h1, h2) {
+  padding-bottom: 0.3em;
+  border-bottom: 0.06em solid var(--border);
+}
+
+.markdown a {
+  color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+.markdown :is(ul, ol) {
+  padding-left: 2em;
+}
+.markdown li > :is(ul, ol) {
+  margin-bottom: 0;
+}
+.markdown li + li {
+  margin-top: 0.25em;
+}
+.markdown .task-list-item {
+  list-style: none;
+}
+.markdown .task-list-item-checkbox {
+  width: 1em;
+  height: 1em;
+  margin: 0 0.4em 0 -1.4em;
+  vertical-align: -0.12em;
+}
+
+.markdown blockquote {
+  padding: 0 1em;
+  color: var(--fg-soft);
+  border-left: 0.25em solid var(--border);
+}
+.markdown hr {
+  height: 0.2em;
+  margin: 1.6em 0;
+  border: 0;
+  background: var(--border);
+}
+
+.markdown :is(code, kbd, samp) {
+  padding: 0.15em 0.35em;
+  border-radius: 0.35em;
+  background: var(--bg-soft);
+  font-family: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+  font-size: 0.88em;
+}
+.markdown kbd {
+  border: 0.06em solid var(--border);
+}
+.markdown pre {
+  padding: 0.9em 1em;
+  overflow-x: auto;
+  border-radius: 0.5em;
+  background: var(--bg-soft);
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+.markdown pre code span {
+  color: var(--shiki-light);
+}
+[data-theme="dark"] .markdown pre code span {
+  color: var(--shiki-dark);
+}
+
+.markdown .table-scroll {
+  overflow-x: auto;
+}
+.markdown table {
+  border-collapse: collapse;
+  font-size: 1em;
+  overflow-wrap: normal;
+}
+.markdown :is(th, td) {
+  padding: 0.4em 0.8em;
+  border: 0.06em solid var(--border);
+}
+.markdown tr:nth-child(even) {
+  background: var(--bg-soft);
+}
+
+.markdown img {
+  max-width: 100%;
+  height: auto;
+}
+.markdown img.scaled {
+  width: calc(var(--natural) * var(--zoom) * 1px);
+}
